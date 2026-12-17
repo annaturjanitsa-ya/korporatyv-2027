@@ -226,6 +226,14 @@ input::placeholder{color:#8a97b8}
 .muted{color:#cdd6ee}
 .err{color:var(--yl);font-size:14px;font-weight:700}
 .setup{max-width:720px;margin:10vh auto;padding:24px;font-size:16px;line-height:1.6;position:relative;z-index:2}
+
+.skipbox{position:fixed;left:1vw;bottom:1vw;z-index:50;display:flex;gap:.5vw;align-items:flex-end;opacity:.55;transition:opacity .2s}
+.skipbox:hover,.skipbox.open{opacity:1}
+.skipbtn{font:600 .95vw/1 inherit;font-family:inherit;padding:.6vw .9vw;border-radius:.5vw;border:0;background:rgba(0,0,0,.35);color:#fff;cursor:pointer}
+.skipbtn:hover{background:rgba(0,0,0,.6)}
+.skipmenu{position:absolute;bottom:3.2vw;left:0;display:flex;flex-direction:column;gap:.25vw;background:rgba(10,30,60,.95);padding:.6vw;border-radius:.6vw;min-width:18vw}
+.skipitem{font-family:inherit;font-size:1vw;text-align:left;padding:.5vw .7vw;border:0;border-radius:.4vw;background:transparent;color:#fff;cursor:pointer}
+.skipitem:hover{background:rgba(255,255,255,.15)} .skipitem.on{background:rgba(243,211,74,.3)}
 </style>
 </head>
 <body data-mode="lobby">
@@ -600,7 +608,23 @@ function boardList(list,start=1){
   return h("ol",{class:"board"},list.map((x,i)=>h("li",{},h("span",{class:"r num"},start+i),
     h("span",{class:"n"},nm(x.id),og(x.id)?h("small",{},og(x.id)):null),h("span",{class:"s num"},x.s))));
 }
-function renderHost(){
+
+const nextIntro=i=>{ let j=i+1; while(j<PROGRAM.length && PROGRAM[j].t!=="intro") j++; return j; };
+async function jumpTo(j){ if(host.busy) return; host.busy=true; host.menu=false; try{ await next(j); } finally{ host.busy=false; } }
+function addSkip(){
+  const root=document.getElementById("host"); const ph=state.phase;
+  if(!root || !(ph==="item"||ph==="reveal")) return;
+  const j=nextIntro(state.i), nt=j<PROGRAM.length?PROGRAM[j].title:"Підсумки";
+  const box=h("div",{class:"skipbox"+(host.menu?" open":"")},
+    host.menu?h("div",{class:"skipmenu"},
+      PROGRAM.map((it,k)=>it.t==="intro"?h("button",{class:"skipitem"+(RNO[k]===RNO[state.i]?" on":""),onclick:()=>jumpTo(k)},RNO[k]+". "+it.title):null).filter(Boolean),
+      h("button",{class:"skipitem",onclick:()=>jumpTo(PROGRAM.length)},"🏆 Підсумки")):null,
+    h("button",{class:"skipbtn",title:"Перейти до раунду «"+nt+"»",onclick:()=>jumpTo(j)},"⏭ Пропустити раунд"),
+    h("button",{class:"skipbtn",title:"Обрати раунд",onclick:()=>{host.menu=!host.menu;renderHost();}},host.menu?"✕":"☰ Раунди"));
+  root.appendChild(box);
+}
+function renderHost(){ renderHost0(); addSkip(); }
+function renderHost0(){
   setMode();
   const root=document.getElementById("host"); const ph=state.phase; const it=cur(); let body;
   const nextLabel = state.i+1<PROGRAM.length ? "Далі" : "Підсумки";
